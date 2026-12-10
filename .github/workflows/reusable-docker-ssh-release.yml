@@ -178,6 +178,8 @@ on:
         required: false
       SSH_PORT:
         required: false
+      SSH_FINGERPRINT:
+        required: false
       FEISHU_RELEASE_WEBHOOK:
         required: false
       FEISHU_RELEASE_SECRET:
@@ -186,6 +188,10 @@ on:
 jobs:
   release:
     name: 门禁校验、构建部署、验收与飞书通知
+    permissions:
+      contents: read
+      actions: read
+      packages: write
     runs-on: ${{ startsWith(inputs.runs_on, '[') && fromJSON(inputs.runs_on) || inputs.runs_on }}
     timeout-minutes: 60
     concurrency:
@@ -205,7 +211,7 @@ jobs:
           git fetch --tags --force origin
           git fetch --no-tags origin "+refs/heads/${MAIN_BRANCH}:refs/remotes/origin/${MAIN_BRANCH}"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: inputs.setup_bun
         with:
           bun-version: ${{ inputs.bun_version_file == '' && inputs.bun_version || '' }}
@@ -324,11 +330,11 @@ jobs:
           REQUIRE_RELEASE_VERSION: "1"
         run: eval "$CMD"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: 登录 GHCR
         id: login
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -336,7 +342,7 @@ jobs:
 
       - name: 构建并推送镜像
         id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
           DOCKER_BUILD_SUMMARY: false
           DOCKER_BUILD_RECORD_UPLOAD: false
@@ -395,6 +401,7 @@ jobs:
           on_exit() {
             rc=$?
             [ "$rc" -eq 0 ] && return
+            [ "$REGISTRY_LOGIN" = "true" ] && { docker logout ghcr.io >/dev/null 2>&1 || true; }
             echo "❌ 部署失败（exit ${rc}）"
             if [ -n "$CONTAINER_NAME" ]; then
               echo "容器状态：$(docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$CONTAINER_NAME" 2>/dev/null || echo 不存在)"
@@ -417,6 +424,8 @@ jobs:
             printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           fi
           "${compose[@]}" pull
+          # 本次登录用的是随 Job 失效的 GITHUB_TOKEN，拉完就登出，不在部署机留凭据
+          if [ "$REGISTRY_LOGIN" = "true" ]; then docker logout ghcr.io >/dev/null || true; fi
           "${compose[@]}" up -d
 
           if [ -n "$CONTAINER_NAME" ]; then
@@ -441,7 +450,7 @@ jobs:
 
       - name: 部署到服务器
         id: deploy
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           DEPLOY_SCRIPT_B64: ${{ steps.script.outputs.b64 }}
           GHCR_TOKEN: ${{ github.token }}
@@ -451,6 +460,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || '22' }}
+          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
           envs: DEPLOY_SCRIPT_B64,GHCR_TOKEN,GHCR_USER
           script: bash -c "$(printf '%s' "$DEPLOY_SCRIPT_B64" | base64 -d)"
 
@@ -577,6 +587,10 @@ jobs:
               {tag: "column", width: "weighted", weight: 1, vertical_align: "top", elements: [md($r)]}]};
             def btn($t; $type; $u): {tag: "button", text: {tag: "plain_text", content: $t}, type: $type, url: $u};
             def trunc($n): if (length > $n) then (.[:($n - 1)] + "…") else . end;
+            # 提交标题、Tag 说明、作者名来自 git，< > 换成全角，防止 <at id=all> 等 lark_md 标签注入
+            def safe: gsub("<"; "＜") | gsub(">"; "＞");
+            ($note | safe) as $note | ($commits | safe) as $commits | ($tagger | safe) as $tagger | ($contributors | safe) as $contributors
+            |
             def strip_ver_prefix:
               gsub("^\\s+|\\s+$"; "")
               | if . == "" then ""

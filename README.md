@@ -159,10 +159,11 @@ jobs:
 | `SSH_USER` | | ✅ | 部署机用户（需能执行 `docker`） |
 | `SSH_KEY` | | ✅ | 部署用 SSH 私钥 |
 | `SSH_PORT` | | 可选 | 默认 `22` |
+| `SSH_FINGERPRINT` | | 推荐 | 部署机 SSH 主机公钥的 SHA256 指纹，配置后校验主机身份、防中间人（`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` 查看） |
 | `FEISHU_RELEASE_WEBHOOK` | 可选 | 可选 | 飞书自定义机器人 Webhook；不配则只在日志打印卡片预览 |
 | `FEISHU_RELEASE_SECRET` | 可选 | 可选 | 飞书机器人加签密钥 |
 
-GHCR 推送和部署机拉取镜像都用本次运行的 `GITHUB_TOKEN`，不需要额外的 Secret。
+GHCR 推送和部署机拉取镜像都用本次运行的 `GITHUB_TOKEN`，不需要额外的 Secret。部署机拉完镜像会立即 `docker logout ghcr.io`，不留凭据。
 
 ### reusable-cloudflare-worker-release.yml
 
@@ -277,6 +278,7 @@ scripts/sync-repo-secrets.sh SSH_HOST --repos-file repos.txt --dry-run
 ## 维护约定
 
 - 两个发版工作流里的「Release Gate」「线上验收 / 公网验收」「飞书发版通知」三段脚本内容一致，修改一处必须同步另一处。
+- 第三方 Action 一律固定到完整 commit SHA（行尾注释标版本），升级时同步更新 SHA 与注释；`actions/*` 官方 Action 用大版本 tag。
 - 提交前跑一遍校验：
 
   ```bash

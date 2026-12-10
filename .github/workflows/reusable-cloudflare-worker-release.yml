@@ -114,6 +114,9 @@ on:
 jobs:
   release:
     name: 门禁校验、构建部署、验收与飞书通知
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
@@ -133,7 +136,7 @@ jobs:
           git fetch --tags --force origin
           git fetch --no-tags origin "+refs/heads/${MAIN_BRANCH}:refs/remotes/origin/${MAIN_BRANCH}"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ inputs.bun_version_file == '' && inputs.bun_version || '' }}
           bun-version-file: ${{ inputs.bun_version_file }}
@@ -414,6 +417,10 @@ jobs:
               {tag: "column", width: "weighted", weight: 1, vertical_align: "top", elements: [md($r)]}]};
             def btn($t; $type; $u): {tag: "button", text: {tag: "plain_text", content: $t}, type: $type, url: $u};
             def trunc($n): if (length > $n) then (.[:($n - 1)] + "…") else . end;
+            # 提交标题、Tag 说明、作者名来自 git，< > 换成全角，防止 <at id=all> 等 lark_md 标签注入
+            def safe: gsub("<"; "＜") | gsub(">"; "＞");
+            ($note | safe) as $note | ($commits | safe) as $commits | ($tagger | safe) as $tagger | ($contributors | safe) as $contributors
+            |
             def strip_ver_prefix:
               gsub("^\\s+|\\s+$"; "")
               | if . == "" then ""
