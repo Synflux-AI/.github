@@ -1,0 +1,66 @@
+# 轻量站点 PR / main 构建门禁：checkout → setup-bun → 安装依赖 → 逐条执行校验命令。
+# 适用于 Cloudflare Pages 等静态/SSR 官网，部署仍由 Pages 自身的 Git 集成负责。
+name: Reusable · Pages CI
+
+on:
+  workflow_call:
+    inputs:
+      bun_version:
+        description: Bun 版本（latest、1.x、1.2.3 等）
+        type: string
+        default: latest
+      bun_version_file:
+        description: 从文件读取 Bun 版本（如 package.json、.bun-version）；填写后忽略 bun_version
+        type: string
+        default: ""
+      working_directory:
+        description: 站点所在目录（monorepo 子目录时填写）
+        type: string
+        default: .
+      install_command:
+        description: 安装依赖命令
+        type: string
+        default: bun install --frozen-lockfile
+      commands:
+        description: 校验命令，每行一条、按顺序执行，任一失败即失败（如 bun run lint / bun test / bun run build）
+        type: string
+        default: bun run build
+      timeout_minutes:
+        description: Job 超时分钟数
+        type: number
+        default: 15
+
+jobs:
+  ci:
+    name: 构建校验
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ inputs.bun_version_file == '' && inputs.bun_version || '' }}
+          bun-version-file: ${{ inputs.bun_version_file }}
+
+      - name: 安装依赖
+        env:
+          CMD: ${{ inputs.install_command }}
+        run: eval "$CMD"
+
+      - name: 执行校验命令
+        env:
+          COMMANDS: ${{ inputs.commands }}
+        run: |
+          # 用 fd 3 读命令列表，避免被执行的命令吞掉 stdin
+          while IFS= read -r cmd <&3; do
+            [ -z "${cmd// /}" ] && continue
+            echo "::group::${cmd}"
+            eval "$cmd"
+            echo "::endgroup::"
+          done 3<<<"$COMMANDS"
