@@ -33,6 +33,10 @@ on:
         description: Runner 标签；可填单个标签或 JSON 数组（如 ["self-hosted","linux"]）
         type: string
         default: ubuntu-latest
+      node_version:
+        description: Node.js 版本（如 24、22.x）；留空则跳过 setup-node（自托管 Runner 未预装 Node 时 wrangler / vue-tsc 等需要）
+        type: string
+        default: "24"
       bun_version:
         description: Bun 版本（latest、1.x、1.2.3 等）
         type: string
@@ -139,6 +143,12 @@ jobs:
         run: |
           git fetch --tags --force origin
           git fetch --no-tags origin "+refs/heads/${MAIN_BRANCH}:refs/remotes/origin/${MAIN_BRANCH}"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.node_version != ''
+        with:
+          node-version: ${{ inputs.node_version }}
+          package-manager-cache: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:

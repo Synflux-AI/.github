@@ -1,4 +1,4 @@
-# 轻量站点 PR / main 构建门禁：checkout → setup-bun → 安装依赖 → 逐条执行校验命令。
+# 轻量站点 PR / main 构建门禁：checkout → setup-node → setup-bun → 安装依赖 → 逐条执行校验命令。
 # 适用于 Cloudflare Pages 等静态/SSR 官网，部署仍由 Pages 自身的 Git 集成负责。
 name: Reusable · Pages CI
 
@@ -9,6 +9,10 @@ on:
         description: Runner 标签；可填单个标签或 JSON 数组（如 ["self-hosted","linux"]）
         type: string
         default: ubuntu-latest
+      node_version:
+        description: Node.js 版本（如 24、22.x）；留空则跳过 setup-node（自托管 Runner 未预装 Node 时前端构建工具需要）
+        type: string
+        default: "24"
       bun_version:
         description: Bun 版本（latest、1.x、1.2.3 等）
         type: string
@@ -46,6 +50,12 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.node_version != ''
+        with:
+          node-version: ${{ inputs.node_version }}
+          package-manager-cache: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
