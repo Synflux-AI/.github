@@ -119,8 +119,6 @@ jobs:
             env_file: [.env]
 ```
 
-切到自托管 Runner：`runs_on: self-hosted` 或 `runs_on: '["self-hosted","linux","x64"]'`。Runner 需要预装 `git`、`curl`、`jq`、`openssl`、`docker` 和 `gh`。
-
 ### 官网 / Pages 站点 PR 门禁
 
 `.github/workflows/ci.yml`：
@@ -144,6 +142,13 @@ jobs:
         bun run lint
         bun run build
 ```
+
+### 自托管 Runner
+
+三个可复用工作流均支持通过 `runs_on` 切换到自托管 Runner（默认 `ubuntu-latest`），可传单个标签或 JSON 数组：`runs_on: self-hosted` 或 `runs_on: '["self-hosted","linux","x64"]'`。
+
+- Worker 发版 / 容器发版：Runner 需预装 `git`、`curl`、`jq`、`openssl` 和 `gh`（容器发版还需 `docker`）。
+- Pages CI：Runner 需预装 `git`（`setup-bun` 会自动安装 Bun）。
 
 ## 参数
 
@@ -175,6 +180,7 @@ GHCR 推送和部署机拉取镜像都用本次运行的 `GITHUB_TOKEN`，不需
 | `require_ci_success` | boolean | `true` | 要求该提交在主干分支上的 push CI 全部成功（需要调用方授予 actions:read） |
 | `ci_wait_minutes` | number | `15` | CI 仍在运行时最多等待的分钟数 |
 | `gate_command` | string | 空 | 仓库自定义门禁命令，内置门禁通过后、安装依赖前执行（可用 $TAG） |
+| `runs_on` | string | `ubuntu-latest` | Runner 标签；可填单个标签或 JSON 数组（如 `["self-hosted","linux"]`） |
 | `bun_version` | string | `latest` | Bun 版本（latest、1.x、1.2.3 等） |
 | `bun_version_file` | string | 空 | 从文件读取 Bun 版本（如 package.json、.bun-version）；填写后忽略 bun_version |
 | `install_command` | string | `bun install --frozen-lockfile` | 安装依赖命令 |
@@ -248,6 +254,7 @@ GHCR 推送和部署机拉取镜像都用本次运行的 `GITHUB_TOKEN`，不需
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
+| `runs_on` | string | `ubuntu-latest` | Runner 标签；可填单个标签或 JSON 数组（如 `["self-hosted","linux"]`） |
 | `bun_version` | string | `latest` | Bun 版本（latest、1.x、1.2.3 等） |
 | `bun_version_file` | string | 空 | 从文件读取 Bun 版本（如 package.json、.bun-version）；填写后忽略 bun_version |
 | `working_directory` | string | `.` | 站点所在目录（monorepo 子目录时填写） |

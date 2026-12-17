@@ -29,6 +29,10 @@ on:
         description: 仓库自定义门禁命令，内置门禁通过后、安装依赖前执行（可用 $TAG）
         type: string
         default: ""
+      runs_on:
+        description: Runner 标签；可填单个标签或 JSON 数组（如 ["self-hosted","linux"]）
+        type: string
+        default: ubuntu-latest
       bun_version:
         description: Bun 版本（latest、1.x、1.2.3 等）
         type: string
@@ -117,7 +121,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.runs_on, '[') && fromJSON(inputs.runs_on) || inputs.runs_on }}
     timeout-minutes: 45
     concurrency:
       group: release-production-${{ github.repository }}

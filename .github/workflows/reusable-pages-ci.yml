@@ -5,6 +5,10 @@ name: Reusable · Pages CI
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: Runner 标签；可填单个标签或 JSON 数组（如 ["self-hosted","linux"]）
+        type: string
+        default: ubuntu-latest
       bun_version:
         description: Bun 版本（latest、1.x、1.2.3 等）
         type: string
@@ -35,7 +39,7 @@ jobs:
     name: 构建校验
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.runs_on, '[') && fromJSON(inputs.runs_on) || inputs.runs_on }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     defaults:
       run:
